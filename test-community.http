@@ -1,0 +1,109 @@
+### 커뮤니티 API 테스트
+@baseUrl = http://localhost:8080
+@userId = 1
+
+### 1. 게시글 생성
+POST {{baseUrl}}/api/community/posts
+Content-Type: application/json
+
+{
+  "userId": {{userId}},
+  "title": "첫 번째 게시글",
+  "content": "커뮤니티 테스트 내용입니다."
+}
+
+### 2. 게시글 목록 (최신순)
+GET {{baseUrl}}/api/community/posts?page=0&size=20&sortBy=LATEST
+
+### 3. 게시글 목록 (조회수순)
+GET {{baseUrl}}/api/community/posts?page=0&size=20&sortBy=VIEWS
+
+### 4. 게시글 목록 (인기순)
+GET {{baseUrl}}/api/community/posts?page=0&size=20&sortBy=LIKES
+
+### 5. 게시글 검색 - 제목
+GET {{baseUrl}}/api/community/posts?page=0&size=20&keyword=게시글&searchType=TITLE
+
+### 6. 게시글 상세 (조회수 +1)
+GET {{baseUrl}}/api/community/posts/1?userId={{userId}}
+
+### 7. 게시글 수정
+PUT {{baseUrl}}/api/community/posts/1?userId={{userId}}
+Content-Type: application/json
+
+{
+  "title": "수정된 제목",
+  "content": "수정된 내용"
+}
+
+### 8. 게시글 공유 URL
+GET {{baseUrl}}/api/community/posts/1/share
+
+### 9. 댓글 등록
+POST {{baseUrl}}/api/community/posts/1/comments
+Content-Type: application/json
+
+{
+  "userId": {{userId}},
+  "content": "첫 댓글입니다."
+}
+
+### 10. 댓글 목록
+GET {{baseUrl}}/api/community/posts/1/comments?page=0&size=20
+
+### 11. 좋아요 추가 (게시글)
+POST {{baseUrl}}/api/community/likes?userId={{userId}}&targetType=POST&targetId=1
+
+### 12. 좋아요 조회
+GET {{baseUrl}}/api/community/likes?userId={{userId}}&targetType=POST&targetId=1
+
+### 13. 좋아요 취소
+DELETE {{baseUrl}}/api/community/likes?userId={{userId}}&targetType=POST&targetId=1
+
+### 14. 신고 (게시글)
+POST {{baseUrl}}/api/community/reports
+Content-Type: application/json
+
+{
+  "reporterUserId": {{userId}},
+  "targetType": "POST",
+  "targetId": 1,
+  "reason": "테스트 신고"
+}
+
+### 15. 관리자 - 사용자 목록
+GET {{baseUrl}}/api/admin/users?page=0&size=20
+
+### 16. 관리자 - 신고 누적 사용자
+GET {{baseUrl}}/api/admin/users/reported?page=0&size=20
+
+### 17. 관리자 - 신고 목록
+GET {{baseUrl}}/api/admin/reports?page=0&size=20&status=PENDING
+
+### 18. 관리자 - 신고 상세
+GET {{baseUrl}}/api/admin/reports/1
+
+### 19. 관리자 - 신고 처리 (승인)
+POST {{baseUrl}}/api/admin/reports/1/process
+Content-Type: application/json
+
+{
+  "status": "APPROVED"
+}
+
+### 20. 관리자 - 사용자 상태 변경
+PATCH {{baseUrl}}/api/admin/users/1/status
+Content-Type: application/json
+
+{
+  "status": "ACTIVE"
+}
+
+### 21. 관리자 - 게시글 숨기기
+POST {{baseUrl}}/api/admin/posts/1/hide
+
+### 22. 관리자 - 댓글 숨기기
+POST {{baseUrl}}/api/admin/comments/1/hide
+
+### 23. 게시글 삭제 (본인)
+DELETE {{baseUrl}}/api/community/posts/1?userId={{userId}}

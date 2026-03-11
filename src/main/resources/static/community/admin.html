@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>관리자 - 커뮤니티</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Malgun Gothic', sans-serif; margin: 0; padding: 16px; background: #f5f5f5; }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1, h2 { margin-top: 0; }
+    .card { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 8px; text-align: left; border-bottom: 1px solid #eee; }
+    button { cursor: pointer; padding: 6px 12px; border: none; border-radius: 6px; background: #333; color: #fff; margin-right: 4px; }
+    button:hover { background: #555; }
+    select { padding: 6px; margin-right: 8px; }
+    .tab { margin-bottom: 16px; }
+    .tab button { margin-right: 8px; }
+    .tab button.active { background: #0066cc; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>관리자</h1>
+    <div style="margin-bottom:12px;">
+      <label>관리자 userId: <input type="number" id="adminUserId" value="1" min="1" style="width:80px;" /></label>
+    </div>
+    <p><a href="/community/">커뮤니티 목록으로</a></p>
+    <div class="tab">
+      <button class="active" onclick="showTab('users')">사용자 목록</button>
+      <button onclick="showTab('reportedUsers')">신고 누적 사용자</button>
+      <button onclick="showTab('reports')">신고 목록</button>
+    </div>
+
+    <div id="usersTab">
+      <h2>사용자 목록</h2>
+      <div id="userList"></div>
+      <div id="userPagination"></div>
+    </div>
+    <div id="reportedUsersTab" class="hidden">
+      <h2>신고 누적 사용자</h2>
+      <div id="reportedUserList"></div>
+    </div>
+    <div id="reportsTab" class="hidden">
+      <h2>신고 목록</h2>
+      <select id="reportStatus"><option value="">전체</option><option value="PENDING">대기</option><option value="APPROVED">승인</option><option value="REJECTED">반려</option></select>
+      <button onclick="loadReports()">조회</button>
+      <div id="reportList"></div>
+      <div id="reportPagination"></div>
+    </div>
+  </div>
+  <script>
+    const API = '/api/admin';
+    let userPage = 0, reportPage = 0;
+
+    function showTab(tab) {
+      document.querySelectorAll('.tab button').forEach(b => b.classList.remove('active'));
+      event.target.classList.add('active');
+      document.getElementById('usersTab').classList.add('hidden');
+      document.getElementById('reportedUsersTab').classList.add('hidden');
+      document.getElementById('reportsTab').classList.add('hidden');
+      if (tab === 'users') { document.getElementById('usersTab').classList.remove('hidden'); loadUsers(); }
+      if (tab === 'reportedUsers') { document.getElementById('reportedUsersTab').classList.remove('hidden'); loadReportedUsers(); }
+      if (tab === 'reports') { document.getElementById('reportsTab').classList.remove('hidden'); loadReports(); }
+    }
+
+    async function loadUsers() {
+      const res = await fetch(API + '/users?page=' + userPage + '&size=20');
+      const data = await res.json();
+      const list = data.content || [];
+      document.getElementById('userList').innerHTML =
+        '<table><tr><th>userId</th><th>username</th><th>email</th><th>status</th><th>신고횟수</th><th>조치</th></tr>' +
+        list.map(u => `<tr><td>${u.userId}</td><td>${u.username}</td><td>${u.email}</td><td>${u.status}</td><td>${u.reportCount}</td>
+          <td><select onchange="updateUserStatus(${u.userId}, this.value)"><option value="">선택</option><option value="ACTIVE">활성</option><option value="RESTRICTED">제한</option><option value="BLOCKED">차단</option></select></td></tr>`).join('') + '</table>';
+      document.getElementById('userPagination').innerHTML = '페이지: ' + (data.page + 1) + ' / ' + (data.totalPages || 1);
+    }
+
+    async function loadReportedUsers() {
+      const res = await fetch(API + '/users/reported?page=0&size=50');
+      const data = await res.json();
+      const list = data.content || [];
+      document.getElementById('reportedUserList').innerHTML =
+        '<table><tr><th>userId</th><th>username</th><th>status</th><th>신고횟수</th><th>조치</th></tr>' +
+        list.map(u => `<tr><td>${u.userId}</td><td>${u.username}</td><td>${u.status}</td><td>${u.reportCount}</td>
+          <td><select onchange="updateUserStatus(${u.userId}, this.value)"><option value="">선택</option><option value="ACTIVE">활성</option><option value="RESTRICTED">제한</option><option value="BLOCKED">차단</option></select></td></tr>`).join('') + '</table>';
+    }
+
+    async function updateUserStatus(userId, status) {
+      if (!status) return;
+      await fetch(API + '/users/' + userId + '/status', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      loadUsers();
+      if (!document.getElementById('reportedUsersTab').classList.contains('hidden')) loadReportedUsers();
+    }
+
+    async function loadReports() {
+      const status = document.getElementById('reportStatus').value;
+      const params = new URLSearchParams({ page: reportPage, size: 20 });
+      if (status) params.set('status', status);
+      const res = await fetch(API + '/reports?' + params);
+      const data = await res.json();
+      const list = data.content || [];
+      document.getElementById('reportList').innerHTML =
+        '<table><tr><th>reportId</th><th>신고자</th><th>대상</th><th>targetId</th><th>사유</th><th>상태</th><th>처리</th></tr>' +
+        list.map(r => `<tr><td>${r.reportId}</td><td>${r.reporterUsername}</td><td>${r.targetType}</td><td>${r.targetId}</td><td>${(r.reason || '').slice(0, 30)}</td><td>${r.status}</td>
+          <td>${r.status === 'PENDING' ? `<button onclick="processReport(${r.reportId}, 'APPROVED')">승인</button><button onclick="processReport(${r.reportId}, 'REJECTED')">반려</button>` : '-'}</td></tr>`).join('') + '</table>';
+      document.getElementById('reportPagination').innerHTML = '페이지: ' + (data.page + 1) + ' / ' + (data.totalPages || 1);
+    }
+
+    function getAdminUserId() { return Number(document.getElementById('adminUserId').value) || 1; }
+
+    async function processReport(reportId, status) {
+      await fetch(API + '/reports/' + reportId + '/process', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, adminUserId: getAdminUserId() })
+      });
+      loadReports();
+    }
+  </script>
+</body>
+</html>
